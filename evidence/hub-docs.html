@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pokémon API · API Hub</title>
+<link rel="stylesheet" href="/assets/css/styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23e03131'/><path d='M1 8h14' stroke='%23222' stroke-width='2'/><circle cx='8' cy='8' r='2.5' fill='%23fff' stroke='%23222' stroke-width='1.5'/></svg>" />
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="/">API<b>Hub</b></a>
+  <span class="crumb">Pokémon</span>
+  <nav class="nav">
+    <a class="nav-link" href="/">All services</a>
+    <a class="nav-link is-active" href="./docs.html">API docs</a>
+  </nav>
+</header>
+
+<div class="docs">
+
+  <nav class="toc">
+    <strong>Chain</strong>
+    <a href="#order">Call order</a>
+    <a href="#paths">Resource paths</a>
+    <a href="#query">Query parameters</a>
+    <strong>Level 1</strong>
+    <a href="#e-pokemon">/pokemon/{id}</a>
+    <strong>Level 2</strong>
+    <a href="#e-species">/pokemon-species/{name}</a>
+    <a href="#e-type">/type/{name}</a>
+    <a href="#e-ability">/ability/{name}</a>
+    <a href="#e-move">/move/{name}</a>
+    <a href="#e-encounters">/pokemon/{id}/encounters</a>
+    <strong>Level 3</strong>
+    <a href="#e-evolution">/evolution-chain/{id}</a>
+    <a href="#e-location-area">/location-area/{name}</a>
+    <strong>Level 4</strong>
+    <a href="#e-item">/item/{name}</a>
+    <a href="#e-location">/location/{name}</a>
+  </nav>
+
+  <main>
+
+    <section class="doc-intro">
+      <h1>Pokémon API</h1>
+      <p>
+        Pokémon data under <code>/api/pokeapi</code>. All routes are <code>GET</code>.
+        Each endpoint answers after a fixed delay decided by its level in the chain:
+        2000 / 1000 / 500 / 300 ms — deeper calls are faster, so responses arrive out of order.
+      </p>
+      <dl class="facts">
+        <div><dt>Base URL</dt><dd><code>/api/pokeapi/v2</code></dd></div>
+        <div><dt>Images</dt><dd><code>/api/pokeapi/sprite/{id}.png</code> · <code>/api/pokeapi/item-sprite/{name}.png</code></dd></div>
+      </dl>
+      <p class="demo-cta">
+        <a class="btn btn--primary" href="./demo.html">Open the live demo →</a>
+        <span>A single Pokémon card built from the whole chain, with skeleton loading.</span>
+      </p>
+    </section>
+
+    <section id="order" class="doc-intro">
+      <h2>Call order</h2>
+      <ol class="order">
+        <li><span class="step">level 1</span><span><code>/pokemon/{id}</code> — no dependency. Returns the species name, type names, ability names, move names and the encounters link.</span></li>
+
+        <li class="lvl2"><span class="step">level 2</span><span><code>/pokemon-species/{name}</code> — name from level 1. Returns the evolution-chain url.</span></li>
+        <li class="lvl2"><span class="step">level 2</span><span><code>/type/{name}</code> · <code>/ability/{name}</code> · <code>/move/{name}</code> — names from level 1.</span></li>
+        <li class="lvl2"><span class="step">level 2</span><span><code>/pokemon/{id}/encounters</code> — from level 1. Returns the location-area name.</span></li>
+
+        <li class="lvl3"><span class="step">level 3</span><span><code>/evolution-chain/{id}</code> — id parsed out of the species response. Returns the evolution item name.</span></li>
+        <li class="lvl3"><span class="step">level 3</span><span><code>/location-area/{name}</code> — name from the encounters response. Returns the location name.</span></li>
+
+        <li class="lvl4"><span class="step">level 4</span><span><code>/item/{name}</code> — name from the evolution chain.</span></li>
+        <li class="lvl4"><span class="step">level 4</span><span><code>/location/{name}</code> — name from the location area. Returns the region.</span></li>
+      </ol>
+    </section>
+
+
+    <section id="paths" class="doc-intro">
+      <h2>Resource paths</h2>
+      <p>
+        Everything under <code>/api/pokeapi/v2/</code> is forwarded to the matching PokéAPI v2
+        resource. A path may be <code>/</code>, or one or more segments of ASCII letters, digits
+        and hyphens, with an optional trailing slash &mdash; which covers every resource name the
+        API has. Anything else answers <code>400</code>.
+      </p>
+      <table class="tbl">
+        <tr><th>Path</th><th>Result</th></tr>
+        <tr><td><code>/api/pokeapi/v2/pokemon/25</code></td><td><code>200</code> &mdash; forwarded</td></tr>
+        <tr><td><code>/api/pokeapi/v2/location-area/kanto-route-2</code></td><td><code>200</code> &mdash; forwarded</td></tr>
+        <tr><td><code>/api/pokeapi/v2/</code></td><td><code>200</code> &mdash; the resource index</td></tr>
+        <tr><td><code>/api/pokeapi/v2/../../x</code></td><td><code>400</code> &mdash; unsupported resource path</td></tr>
+        <tr><td><code>/api/pokeapi/v2/%2e%2e/</code></td><td><code>400</code> &mdash; same, percent-encoded</td></tr>
+      </table>
+      <p class="muted">
+        The reason the rule is this strict: a url parser collapses <code>.</code> and
+        <code>..</code> segments, and it treats <code>%2e</code> as <code>.</code> while doing so,
+        so an encoded pair walks out of <code>/api/v2</code> and reaches any other path on the
+        reach paths this service does not serve. No resource name here needs percent-encoding,
+        so refusing it outright costs nothing.
+      </p>
+    </section>
+
+    <section id="query" class="doc-intro">
+      <h2>Query parameters</h2>
+      <p>
+        <code>limit</code> and <code>offset</code> are accepted on the list endpoints, so they paginate:
+        <code>GET /api/pokeapi/v2/pokemon?limit=3&amp;offset=5</code>.
+      </p>
+      <table class="tbl">
+        <tr><th>Name</th><th>Type</th><th>Range</th><th>Applies to</th></tr>
+        <tr><td><code>limit</code></td><td>integer</td><td>1 &ndash; 100000</td><td>list endpoints; no effect on a single resource</td></tr>
+        <tr><td><code>offset</code></td><td>integer</td><td>0 &ndash; 100000</td><td>list endpoints</td></tr>
+      </table>
+      <p class="muted">
+        Every failure answers in the same shape &mdash;
+        <code>{ "error": { "name", "message", "details" } }</code>. A missing resource is a
+        <code>404</code>.
+      </p>
+      <p class="muted">
+        Anything else answers <code>400</code>. A junk value such as <code>?limit=abc</code> is
+        rejected rather than quietly swapped for a default, so a typo is an error and not a
+        wrong answer.
+      </p>
+      <p class="muted">
+        A query string selects a page; it does not change where an endpoint sits in the chain, so
+        the documented delay is the same with or without one. Parameters are re-serialised in a
+        fixed order, so <code>?offset=0&amp;limit=3</code> and <code>?limit=3&amp;offset=0</code>
+        share a single cache entry. The un-suffixed list endpoints (<code>/pokemon</code>,
+        <code>/type</code>, &hellip;) are not part of the chain and answer at the service default
+        of 1000&nbsp;ms.
+      </p>
+    </section>
+
+    <!-- ================= LEVEL 1 ================= -->
+
+    <section class="endpoint" id="e-pokemon">
+      <div class="endpoint__head">
+        <span class="method">GET</span>
+        <span class="endpoint__path">/api/pokeapi/v2/pokemon/{id}</span>
+        <span class="endpoint__delay">level 1 · 2000 ms</span>
+      </div>
+      <div class="endpoint__body">
+        <p class="endpoint__desc">Entry point. Every other call takes a parameter out of this response.</p>
+
+        <h3>Parameters</h3>
+        <table class="tbl">
+          <tr><th>Name</th><th>In</th><th>Type</th><th>Source</th><th>Example</th></tr>
+          <tr><td><code>id</code></td><td>path</td><td>number | string</td><td>card index 1–1025 (Prev / Next)</td><td><code>25</code>, <code>pikachu</code></td></tr>
+        </table>
+
+        <h3>Output format</h3>
+        <table class="tbl">
+          <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          <tr><td><code>id</code></td><td>number</td><td>Pokédex number</td></tr>
+          <tr><td><code>name</code></td><td>string</td><td>Pokémon name</td></tr>
+          <tr><td><code>height</code> / <code>weight</code></td><td>number</td><td>decimetres / hectograms</td></tr>
+          <tr><td><code>base_experience</code></td><td>number</td><td>base XP yield</td></tr>
+          <tr><td><code>sprites.other["official-artwork"].front_default</code></td><td>string (url)</td><td>artwork (the card loads it from <code>/api/pokeapi/sprite/{id}.png</code> on the same origin)</td></tr>
+          <tr><td><code>stats[]</code></td><td>array</td><td><code>{ base_stat: number, stat: { name } }</code></td></tr>
+          <tr><td><code>species.name</code></td><td>string</td><td class="from">→ parameter of <code>/pokemon-species/{name}</code></td></tr>
+          <tr><td><code>types[].type.name</code></td><td>string</td><td class="from">→ parameter of <code>/type/{name}</code></td></tr>
+          <tr><td><code>abilities[].ability.name</code></td><td>string</td><td class="from">→ parameter of <code>/ability/{name}</code> (first with <code>is_hidden = false</code>)</td></tr>
+          <tr><td><code>moves[].move.name</code></td><td>string</td><td class="from">→ parameter of <code>/move/{name}</code> (highest <code>level_learned_at</code> of the level-up moves)</td></tr>
+          <tr><td><code>location_area_encounters</code></td><td>string (url)</td><td class="from">→ the encounters endpoint below</td></tr>
+        </table>
+
+        <h3>Example response (trimmed)</h3>
+<pre class="code">{
+  "id": 25,
+  "name": "pikachu",
+  "height": 4,
+  "weight": 60,
+  "base_experience": 112,
+  "sprites": { "other": { "official-artwork": { "front_default": "https://…/25.png" } } },
+  "stats": [ { "base_stat": 35, "stat": { "name": "hp" } } ],
+  "species": { "name": "pikachu", "url": "https://…/pokemon-species/25/" },
+  "types": [ { "slot": 1, "type": { "name": "electric" } } ],
+  "abilities": [ { "is_hidden": false, "ability": { "name": "static" } } ],
+  "moves": [ { "move": { "name": "thunder" },
+              "version_group_details": [ { "level_learned_at": 50,
+                                           "move_learn_method": { "name": "level-up" } } ] } ],
+  "location_area_encounters": "https://…/pokemon/25/encounters"
+}</pre>
+      </div>
+    </section>
+
+    <!-- ================= LEVEL 2 ================= -->
+    <section class="endpoint" id="e-species">
+      <div class="endpoint__head">
+        <span class="method">GET</span>
+        <span class="endpoint__path">/api/pokeapi/v2/pokemon-species/{name}</span>
+        <span class="endpoint__delay">level 2 · 1000 ms</span>
+      </div>
+      <div class="endpoint__body">
+        <p class="endpoint__desc">Pokédex text and the pointer to the evolution chain.</p>
+
+        <h3>Parameters</h3>
+        <table class="tbl">
+          <tr><th>Name</th><th>In</th><th>Type</th><th>Source</th><th>Example</th></tr>
+          <tr><td><code>name</code></td><td>path</td><td>string</td><td class="from"><code>species.name</code> of level 1</td><td><code>pikachu</code></td></tr>
+        </table>
+
+        <h3>Output format</h3>
+        <table class="tbl">
+          <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          <tr><td><code>flavor_text_entries[]</code></td><td>array</td><td><code>{ flavor_text, language: { name } }</code> — English entry is shown</td></tr>
+          <tr><td><code>genera[]</code></td><td>array</td><td><code>{ genus, language: { name } }</code> — e.g. "Mouse Pokémon"</td></tr>
+          <tr><td><code>generation.name</code></td><td>string</td><td><code>generation-i</code> …</td></tr>
+          <tr><td><code>habitat.name</code></td><td>string | null</td><td>habitat</td></tr>
+          <tr><td><code>color.name</code></td><td>string</td><td>colour</td></tr>
+          <tr><td><code>capture_rate</code></td><td>number</td><td>capture rate</td></tr>
+          <tr><td><code>growth_rate.name</code></td><td>string</td><td>growth rate</td></tr>
+          <tr><td><code>egg_groups[].name</code></td><td>string</td><td>egg groups</td></tr>
+          <tr><td><code>evolution_chain.url</code></td><td>string (url)</td><td class="from">→ last path segment is the id of <code>/evolution-chain/{id}</code></td></tr>
+        </table>
+
+        <h3>Example response (trimmed)</h3>
+<pre class="code">{
+  "name": "pikachu",
+  "color": { "name": "yellow" },
+  "habitat": { "name": "forest" },
+  "capture_rate": 190,
+  "growth_rate": { "name": "medium" },
+  "generation": { "name": "generation-i" },
+  "egg_groups": [ { "name": "ground" }, { "name": "fairy" } ],
+  "genera": [ { "genus": "Mouse Pokémon", "language": { "name": "en" } } ],
+  "flavor_text_entries": [ { "flavor_text": "When several of these POKéMON gather…",
+                             "language": { "name": "en" } } ],
+  "evolution_chain": { "url": "https://…/evolution-chain/10/" }
+}</pre>
+      </div>
+    </section>
+
+    <section class="endpoint" id="e-type">
+      <div class="endpoint__head">
+        <span class="method">GET</span>
+        <span class="endpoint__path">/api/pokeapi/v2/type/{name}</span>
+        <span class="endpoint__delay">level 2 · 1000 ms</span>
+      </div>
+      <div class="endpoint__body">
+        <p class="endpoint__desc">Damage relations. Called once per type of the Pokémon, in parallel.</p>
+
+        <h3>Parameters</h3>
+        <table class="tbl">
+          <tr><th>Name</th><th>In</th><th>Type</th><th>Source</th><th>Example</th></tr>
+          <tr><td><code>name</code></td><td>path</td><td>string</td><td class="from"><code>types[].type.name</code> of level 1</td><td><code>electric</code></td></tr>
+        </table>
+
+        <h3>Output format</h3>
+        <table class="tbl">
+          <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          <tr><td><code>name</code></td><td>string</td><td>type name</td></tr>
+          <tr><td><code>damage_relations.double_damage_from[]</code></td><td>array of <code>{ name }</code></td><td>weak to (×2)</td></tr>
+          <tr><td><code>damage_relations.double_damage_to[]</code></td><td>array of <code>{ name }</code></td><td>strong against (×2)</td></tr>
+          <tr><td><code>damage_relations.no_damage_from[]</code></td><td>array of <code>{ name }</code></td><td>immune to</td></tr>
+        </table>
+
+        <h3>Example response (trimmed)</h3>
+<pre class="code">{
+  "name": "electric",
+  "damage_relations": {
+    "double_damage_from": [ { "name": "ground" } ],
+    "double_damage_to":   [ { "name": "flying" }, { "name": "water" } ],
+    "no_damage_from":     []
+  }
+}</pre>
+      </div>
+    </section>
+
+    <section class="endpoint" id="e-ability">
+      <div class="endpoint__head">
+        <span class="method">GET</span>
+        <span class="endpoint__path">/api/pokeapi/v2/ability/{name}</span>
+        <span class="endpoint__delay">level 2 · 1000 ms</span>
+      </div>
+      <div class="endpoint__body">
+        <p class="endpoint__desc">Description of the first non-hidden ability.</p>
+
+        <h3>Parameters</h3>
+        <table class="tbl">
+          <tr><th>Name</th><th>In</th><th>Type</th><th>Source</th><th>Example</th></tr>
+          <tr><td><code>name</code></td><td>path</td><td>string</td><td class="from">first <code>abilities[]</code> entry of level 1 with <code>is_hidden = false</code></td><td><code>static</code></td></tr>
+        </table>
+
+        <h3>Output format</h3>
+        <table class="tbl">
+          <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          <tr><td><code>name</code></td><td>string</td><td>ability name</td></tr>
+          <tr><td><code>effect_entries[]</code></td><td>array</td><td><code>{ short_effect, effect, language: { name } }</code> — English <code>short_effect</code> is shown</td></tr>
+          <tr><td><code>flavor_text_entries[]</code></td><td>array</td><td>fallback text</td></tr>
+        </table>
+
+        <h3>Example response (trimmed)</h3>
+<pre class="code">{
+  "name": "static",
+  "effect_entries": [ {
+    "language": { "name": "en" },
+    "short_effect": "Has a 30% chance of paralyzing attacking Pokémon on contact."
+  } ]
+}</pre>
+      </div>
+    </section>
+
+    <section class="endpoint" id="e-move">
+      <div class="endpoint__head">
+        <span class="method">GET</span>
+        <span class="endpoint__path">/api/pokeapi/v2/move/{name}</span>
+        <span class="endpoint__delay">level 2 · 1000 ms</span>
+      </div>
+      <div class="endpoint__body">
+        <p class="endpoint__desc">Stats of the signature move — the level-up move with the highest learn level.</p>
+
+        <h3>Parameters</h3>
+        <table class="tbl">
+          <tr><th>Name</th><th>In</th><th>Type</th><th>Source</th><th>Example</th></tr>
+          <tr><td><code>name</code></td><td>path</td><td>string</td><td class="from"><code>moves[].move.name</code> of level 1</td><td><code>thunder</code></td></tr>
+        </table>
+
+        <h3>Output format</h3>
+        <table class="tbl">
+          <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          <tr><td><code>name</code></td><td>string</td><td>move name</td></tr>
+          <tr><td><code>power</code></td><td>number | null</td><td>base power</td></tr>
+          <tr><td><code>accuracy</code></td><td>number | null</td><td>accuracy %</td></tr>
+          <tr><td><code>pp</code></td><td>number</td><td>power points</td></tr>
+          <tr><td><code>type.name</code></td><td>string</td><td>move type</td></tr>
+          <tr><td><code>damage_class.name</code></td><td>string</td><td><code>physical</code> | <code>special</code> | <code>status</code></td></tr>
+          <tr><td><code>effect_chance</code></td><td>number | null</td><td>fills <code>$effect_chance</code> inside the effect text</td></tr>
+          <tr><td><code>effect_entries[].short_effect</code></td><td>string</td><td>English effect description</td></tr>
+        </table>
+
+        <h3>Example response (trimmed)</h3>
+<pre class="code">{
+  "name": "thunder",
+  "power": 110,
+  "accuracy": 70,
+  "pp": 10,
+  "effect_chance": 30,
+  "type": { "name": "electric" },
+  "damage_class": { "name": "special" },
+  "effect_entries": [ { "language": { "name": "en" },
+                        "short_effect": "Has a $effect_chance% chance to paralyze the target." } ]
+}</pre>
+      </div>
+    </section>
+
+    <section class="endpoint" id="e-encounters">
+      <div class="endpoint__head">
+        <span class="method">GET</span>
+        <span class="endpoint__path">/api/pokeapi/v2/pokemon/{id}/encounters</span>
+        <span class="endpoint__delay">level 2 · 1000 ms</span>
+      </div>
+      <div class="endpoint__body">
+        <p class="endpoint__desc">
+          Where the Pokémon can be met. The response is an <b>array</b> (empty for Pokémon that
+          cannot be found in the wild, e.g. starters).
+        </p>
+
+        <h3>Parameters</h3>
+        <table class="tbl">
+          <tr><th>Name</th><th>In</th><th>Type</th><th>Source</th><th>Example</th></tr>
+          <tr><td><code>id</code></td><td>path</td><td>number</td><td class="from"><code>id</code> of level 1 (the <code>location_area_encounters</code> url)</td><td><code>25</code></td></tr>
+        </table>
+
+        <h3>Output format</h3>
+        <table class="tbl">
+          <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          <tr><td>(root)</td><td>array</td><td>one entry per location area</td></tr>
+          <tr><td><code>[].location_area.name</code></td><td>string</td><td class="from">→ parameter of <code>/location-area/{name}</code></td></tr>
+          <tr><td><code>[].version_details[].version.name</code></td><td>string</td><td>game version</td></tr>
+          <tr><td><code>[].version_details[].encounter_details[]</code></td><td>array</td><td><code>{ min_level, max_level, chance, method: { name } }</code></td></tr>
+        </table>
+
+        <h3>Example response (trimmed)</h3>
+<pre class="code">[
+  {
+    "location_area": { "name": "trophy-garden-area", "url": "https://…/location-area/118/" },
+    "version_details": [ {
+      "version": { "name": "diamond" },
+      "max_chance": 10,
+      "encounter_details": [ { "min_level": 18, "max_level": 18, "chance": 5,
+                               "method": { "name": "walk" } } ]
+    } ]
+  }
+]</pre>
+      </div>
+    </section>
+
+    <!-- ================= LEVEL 3 ================= -->
+    <section class="endpoint" id="e-evolution">
+      <div class="endpoint__head">
+        <span class="method">GET</span>
+        <span class="endpoint__path">/api/pokeapi/v2/evolution-chain/{id}</span>
+        <span class="endpoint__delay">level 3 · 500 ms</span>
+      </div>
+      <div class="endpoint__body">
+        <p class="endpoint__desc">
+          The id appears nowhere in level 1 — it is the last segment of <code>evolution_chain.url</code>
+          returned by the species call.
+        </p>
+
+        <h3>Parameters</h3>
+        <table class="tbl">
+          <tr><th>Name</th><th>In</th><th>Type</th><th>Source</th><th>Example</th></tr>
+          <tr><td><code>id</code></td><td>path</td><td>number</td><td class="from">last segment of <code>evolution_chain.url</code> (level 2)</td><td><code>10</code></td></tr>
+        </table>
+
+        <h3>Output format</h3>
+        <table class="tbl">
+          <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          <tr><td><code>id</code></td><td>number</td><td>chain id</td></tr>
+          <tr><td><code>chain</code></td><td>object</td><td>root node</td></tr>
+          <tr><td><code>chain.species.name</code></td><td>string</td><td>species at this stage</td></tr>
+          <tr><td><code>chain.evolves_to[]</code></td><td>array</td><td>same node shape, nested — one level per stage</td></tr>
+          <tr><td><code>…evolution_details[0].min_level</code></td><td>number | null</td><td>level requirement, shown under the stage</td></tr>
+          <tr><td><code>…evolution_details[0].item.name</code></td><td>string | null</td><td class="from">→ parameter of <code>/item/{name}</code></td></tr>
+          <tr><td><code>…evolution_details[0].trigger.name</code></td><td>string</td><td><code>level-up</code>, <code>use-item</code>, <code>trade</code> …</td></tr>
+        </table>
+
+        <h3>Example response (trimmed)</h3>
+<pre class="code">{
+  "id": 10,
+  "chain": {
+    "species": { "name": "pichu" },
+    "evolves_to": [ {
+      "species": { "name": "pikachu" },
+      "evolution_details": [ { "min_level": null, "trigger": { "name": "level-up" } } ],
+      "evolves_to": [ {
+        "species": { "name": "raichu" },
+        "evolution_details": [ { "item": { "name": "thunder-stone" },
+                                 "trigger": { "name": "use-item" } } ],
+        "evolves_to": []
+      } ]
+    } ]
+  }
+}</pre>
+      </div>
+    </section>
+
+    <section class="endpoint" id="e-location-area">
+      <div class="endpoint__head">
+        <span class="method">GET</span>
+        <span class="endpoint__path">/api/pokeapi/v2/location-area/{name}</span>
+        <span class="endpoint__delay">level 3 · 500 ms</span>
+      </div>
+      <div class="endpoint__body">
+        <p class="endpoint__desc">Details of the first area from the encounters response, and the location it belongs to.</p>
+
+        <h3>Parameters</h3>
+        <table class="tbl">
+          <tr><th>Name</th><th>In</th><th>Type</th><th>Source</th><th>Example</th></tr>
+          <tr><td><code>name</code></td><td>path</td><td>string</td><td class="from"><code>[0].location_area.name</code> of the encounters call</td><td><code>trophy-garden-area</code></td></tr>
+        </table>
+
+        <h3>Output format</h3>
+        <table class="tbl">
+          <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          <tr><td><code>name</code></td><td>string</td><td>area slug</td></tr>
+          <tr><td><code>names[]</code></td><td>array</td><td><code>{ name, language: { name } }</code> — English display name</td></tr>
+          <tr><td><code>location.name</code></td><td>string</td><td class="from">→ parameter of <code>/location/{name}</code></td></tr>
+        </table>
+
+        <h3>Example response (trimmed)</h3>
+<pre class="code">{
+  "id": 118,
+  "name": "trophy-garden-area",
+  "names": [ { "name": "Trophy Garden", "language": { "name": "en" } } ],
+  "location": { "name": "trophy-garden", "url": "https://…/location/276/" }
+}</pre>
+      </div>
+    </section>
+
+    <!-- ================= LEVEL 4 ================= -->
+    <section class="endpoint" id="e-item">
+      <div class="endpoint__head">
+        <span class="method">GET</span>
+        <span class="endpoint__path">/api/pokeapi/v2/item/{name}</span>
+        <span class="endpoint__delay">level 4 · 300 ms</span>
+      </div>
+      <div class="endpoint__body">
+        <p class="endpoint__desc">
+          The evolution item. Its name only exists inside the evolution chain, which itself
+          needed the species call — so this is four requests deep. Skipped when the line evolves
+          without an item.
+        </p>
+
+        <h3>Parameters</h3>
+        <table class="tbl">
+          <tr><th>Name</th><th>In</th><th>Type</th><th>Source</th><th>Example</th></tr>
+          <tr><td><code>name</code></td><td>path</td><td>string</td><td class="from">first <code>evolution_details[].item.name</code> in the chain (level 3)</td><td><code>thunder-stone</code></td></tr>
+        </table>
+
+        <h3>Output format</h3>
+        <table class="tbl">
+          <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          <tr><td><code>name</code></td><td>string</td><td>item name</td></tr>
+          <tr><td><code>category.name</code></td><td>string</td><td>item category, e.g. <code>evolution</code></td></tr>
+          <tr><td><code>effect_entries[].short_effect</code></td><td>string</td><td>English description</td></tr>
+          <tr><td><code>sprites.default</code></td><td>string (url)</td><td>item icon (the card loads it from <code>/api/pokeapi/item-sprite/{name}.png</code>)</td></tr>
+        </table>
+
+        <h3>Example response (trimmed)</h3>
+<pre class="code">{
+  "id": 83,
+  "name": "thunder-stone",
+  "category": { "name": "evolution" },
+  "sprites": { "default": "https://…/items/thunder-stone.png" },
+  "effect_entries": [ { "language": { "name": "en" },
+                        "short_effect": "Evolves certain species of Pokémon." } ]
+}</pre>
+      </div>
+    </section>
+
+    <section class="endpoint" id="e-location">
+      <div class="endpoint__head">
+        <span class="method">GET</span>
+        <span class="endpoint__path">/api/pokeapi/v2/location/{name}</span>
+        <span class="endpoint__delay">level 4 · 300 ms</span>
+      </div>
+      <div class="endpoint__body">
+        <p class="endpoint__desc">
+          The region of the location. Four requests deep as well:
+          pokemon → encounters → location-area → location.
+        </p>
+
+        <h3>Parameters</h3>
+        <table class="tbl">
+          <tr><th>Name</th><th>In</th><th>Type</th><th>Source</th><th>Example</th></tr>
+          <tr><td><code>name</code></td><td>path</td><td>string</td><td class="from"><code>location.name</code> of the location-area call (level 3)</td><td><code>trophy-garden</code></td></tr>
+        </table>
+
+        <h3>Output format</h3>
+        <table class="tbl">
+          <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          <tr><td><code>name</code></td><td>string</td><td>location slug</td></tr>
+          <tr><td><code>names[]</code></td><td>array</td><td><code>{ name, language: { name } }</code> — English display name</td></tr>
+          <tr><td><code>region.name</code></td><td>string</td><td>region, e.g. <code>sinnoh</code></td></tr>
+          <tr><td><code>areas[]</code></td><td>array</td><td>all areas of this location</td></tr>
+        </table>
+
+        <h3>Example response (trimmed)</h3>
+<pre class="code">{
+  "id": 276,
+  "name": "trophy-garden",
+  "names": [ { "name": "Trophy Garden", "language": { "name": "en" } } ],
+  "region": { "name": "sinnoh", "url": "https://…/region/4/" },
+  "areas": [ { "name": "trophy-garden-area" } ]
+}</pre>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script type="module" src="/assets/js/toc.js"></script>
+</body>
+</html>

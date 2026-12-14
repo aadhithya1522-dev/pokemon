@@ -1,0 +1,8 @@
+PASS chain ordering and parallel branch overlap (fixture harness)
+PASS bugged race final profile (fixture harness)
+PASS fixed race final profile (fixture harness)
+PASS fixed rapid A → B → A
+PASS isolated simulated ability failure and Retry
+PASS no-item skip (synthetic no-item chain fixture)
+PASS obsolete failure cannot overwrite latest selection
+PASS mode switch invalidates obsolete work
